@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 #
 # class to match coordinates to GW contour shapes.
 #
@@ -49,23 +48,21 @@ class GwQuery:
 
         # find database and collection
         if db_name not in self.dbclient.database_names():
-            raise KeyError("cannot find database %s in client." % (db_name))
+            raise KeyError(f"cannot find database {db_name} in client.")
         self.gw_db = self.dbclient[db_name]
         if coll_name not in self.gw_db.collection_names():
             raise KeyError(
-                "cannot find collection %s in database %s"
-                % (coll_name, self.gw_db.name)
+                f"cannot find collection {coll_name} in database {self.gw_db.name}"
             )
         self.gw_coll = self.gw_db[coll_name]
         self.logger.info(
-            "connected to collection %s of database %s. %s documents in collection."
-            % (coll_name, self.gw_db.name, self.gw_coll.count())
+            f"connected to collection {coll_name} of database {self.gw_db.name}. {self.gw_coll.count()} documents in collection."
         )
 
         # read metadata for the catalog
         if "meta" not in self.gw_db.collection_names():
             raise KeyError(
-                "cannot find metadata collection in database %s" % self.gw_db.name
+                f"cannot find metadata collection in database {self.gw_db.name}"
             )
 
         # check the metadata for polygons keys
@@ -86,7 +83,7 @@ class GwQuery:
         if len(geo_doc) == 1:
             self.poly_key = geo_doc[0]["key"]
             self.logger.debug(
-                "found geoJSON.Polygon key %s in metadata collection" % (self.poly_key)
+                f"found geoJSON.Polygon key {self.poly_key} in metadata collection"
             )
         elif len(geo_doc) == 0:
             self.poly_key = None

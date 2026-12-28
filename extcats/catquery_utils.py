@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 #
 # collection of low-level functions used to query astronomical catalogs
 # for entries around a given target position. The catalogs are supposed to
@@ -8,17 +7,17 @@
 # Author: M. Giomi (matteo.giomi@desy.de)
 
 
-from numpy import append, unique, argmin
+import logging
 from math import (
     radians,
     sqrt,
 )  # when running on scalars, math is much faster than numpy
-from bson.code import Code
-from healpy import ang2pix, pix2ang, get_all_neighbours
-from astropy.table import Table
-from astropy.coordinates import SkyCoord
 
-import logging
+from astropy.coordinates import SkyCoord
+from astropy.table import Table
+from bson.code import Code
+from healpy import ang2pix, get_all_neighbours, pix2ang
+from numpy import append, argmin, unique
 
 module_logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
@@ -116,7 +115,7 @@ def searcharound_HEALPix(
     sphere2d_key=None,
     pre_filter=None,
     post_filter=None,
-    projection={"_id": 0},
+    projection=None,
     logger=None,
 ):
     """
@@ -190,6 +189,8 @@ def searcharound_HEALPix(
     """
 
     # start with the 9 neighbouring pixels on and around the target.
+    if projection is None:
+        projection = {"_id": 0}
     nside = 2**hp_order
     target_pix = ang2pix(nside, ra, dec, nest=hp_nest, lonlat=True)
     neighbs = get_all_neighbours(nside, ra, dec, nest=hp_nest, lonlat=True)
@@ -210,12 +211,12 @@ def searcharound_HEALPix(
         if logger is None:
             logger = module_logger
         logger.warning(
-            "search radius %.5f arcsec too big for healpixels of order %d (each ~ %.5f arcsec)"
-            % (rs_arcsec, hp_order, hp_resol)
+            f"search radius {rs_arcsec:.5f} arcsec too big for healpixels of "
+            f"order {hp_order} (each ~ {hp_resol:.5f} arcsec)"
         )
         logger.warning(
-            "needed a group of %d healpixels with side of %d to cover search area."
-            % (len(pix_group), sqrt(len(pix_group)))
+            f"needed a group of {len(pix_group)} healpixels with side of "
+            f"{sqrt(len(pix_group))} to cover search area."
         )
 
     # remove non-existing neigbours (in case of E/W/N/S) and cast to list
@@ -261,7 +262,7 @@ def searcharound_9HEALPix(
     find_one,
     pre_filter=None,
     post_filter=None,
-    projection={"_id": 0},
+    projection=None,
 ):
     """
     Returns sources in catalog contained in the 9 healpixels
@@ -312,6 +313,8 @@ def searcharound_9HEALPix(
     """
 
     # find the index of the target pixel and its neighbours
+    if projection is None:
+        projection = {"_id": 0}
     nside = 2**hp_order
     target_pix = int(ang2pix(nside, ra, dec, nest=hp_nest, lonlat=True))
     neighbs = get_all_neighbours(nside, ra, dec, nest=hp_nest, lonlat=True)
@@ -334,7 +337,7 @@ def searcharound_2Dsphere(
     find_one,
     pre_filter=None,
     post_filter=None,
-    projection={"_id": 0},
+    projection=None,
     logger=None,
 ):
     """
@@ -394,6 +397,8 @@ def searcharound_2Dsphere(
     """
 
     # fold the RA between -180 and 180.
+    if projection is None:
+        projection = {"_id": 0}
     if ra > 180:
         ra = ra - 360.0
 
@@ -423,7 +428,7 @@ def searcharound_RAW(
     box_scale=2,
     pre_filter=None,
     post_filter=None,
-    projection={"_id": 0, "pos": 0},
+    projection=None,
 ):
     """
     Returns sources in catalog within rs_arcsec from target position.
@@ -480,11 +485,13 @@ def searcharound_RAW(
     """
 
     # wrap your angular distance query into into javascript
+    if projection is None:
+        projection = {"_id": 0, "pos": 0}
     query_func = Code(
         angdist_code
         % (
-            "this.%s" % dec_key,
-            "this.%s" % ra_key,
+            f"this.{dec_key}",
+            f"this.{ra_key}",
             dec,
             ra,
             radians(rs_arcsec / 3600.0),

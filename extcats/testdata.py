@@ -1,14 +1,12 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 #
 # download some test data to run example notebook
 #
 # Author: M. Giomi (matteo.giomi@desy.de)
 
 import os
-
-from urllib.request import urlretrieve
 from shutil import unpack_archive
+from urllib.request import urlretrieve
 
 
 class MQC:
@@ -21,7 +19,7 @@ class MQC:
         print("ref: https://heasarc.gsfc.nasa.gov/W3Browse/all/milliquas.html")
 
         if not os.path.isdir(datadir):
-            print("creating testdata directory: %s" % datadir)
+            print(f"creating testdata directory: {datadir}")
             os.makedirs(datadir)
 
         dest = os.path.join(datadir, fname)
@@ -29,9 +27,9 @@ class MQC:
             urlretrieve(
                 "https://desycloud.desy.de/index.php/s/AsxkEJUJ8LrgJkd/download", dest
             )
-            print("succesfully downloaded the MQC to %s" % dest)
+            print(f"succesfully downloaded the MQC to {dest}")
         else:
-            print("found test MQC data in %s. Use overwrite to re-download it." % dest)
+            print(f"found test MQC data in {dest}. Use overwrite to re-download it.")
         return dest
 
 
@@ -41,7 +39,7 @@ class PS1Small:
         print("ref: https://panstarrs.stsci.edu/")
 
         if not os.path.isdir(datadir):
-            print("creating testdata directory: %s" % datadir)
+            print(f"creating testdata directory: {datadir}")
             os.makedirs(datadir)
         if not os.listdir(datadir) and (not overwrite):
             tmp = os.path.join(datadir, "tmp_PS1DR1_test.zip")
@@ -52,7 +50,6 @@ class PS1Small:
             unpack_archive(tmp, datadir_parent)
         else:
             print(
-                "found test PS1DR1 data in %s. Use overwrite to re-download it."
-                % datadir
+                f"found test PS1DR1 data in {datadir}. Use overwrite to re-download it."
             )
         return datadir

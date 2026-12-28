@@ -1,12 +1,13 @@
+import json
+import subprocess
 from pathlib import Path
 
 import pandas as pd
-from healpy import ang2pix
 import pymongo
 import pytest
+from healpy import ang2pix
+
 from extcats.CatalogPusher import CatalogPusher
-import subprocess
-import json
 
 
 @pytest.fixture(scope="session")

@@ -1,4 +1,5 @@
 import pytest
+
 from extcats.CatalogQuery import CatalogQuery
 
 
@@ -21,7 +22,7 @@ def test_findwithin(catq, method):
 
 @with_index_methods
 def test_findclosest(catq, method):
-    match, dist = catq.findclosest(185.453, -89.241, 10, method=method)
+    _match, dist = catq.findclosest(185.453, -89.241, 10, method=method)
     assert dist == pytest.approx(3.5758, abs=1e-4)
     assert catq.findwithin(0, -90, 10) is None
 
