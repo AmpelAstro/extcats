@@ -15,9 +15,10 @@
 #
 # Author: M. Giomi (matteo.giomi@desy.de)
 
+import astropy.units as u
 import pymongo
 from astropy.table import Table
-from healpy import nside2resol
+from astropy_healpix import nside_to_pixel_resolution
 
 from extcats.catquery_utils import (
     get_closest,
@@ -188,7 +189,9 @@ class CatalogQuery:
                 hp_doc["nest"],
                 hp_doc["is_indexed"],
             )
-            self.hp_resol = nside2resol(2**self.hp_order, arcmin=True) * 60.0
+            self.hp_resol = (
+                nside_to_pixel_resolution(2**self.hp_order).to(u.arcmin).value * 60.0
+            )
             self.logger.info(
                 f"set HEALPIX partition of order {self.hp_order} with key "
                 f"'{self.hp_key}'. Nested: {self.hp_nest!s}, "

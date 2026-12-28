@@ -13,10 +13,11 @@ from math import (
     sqrt,
 )  # when running on scalars, math is much faster than numpy
 
+import astropy.units as u
 from astropy.coordinates import SkyCoord
 from astropy.table import Table
+from astropy_healpix import lonlat_to_healpix, neighbours
 from bson.code import Code
-from healpy import ang2pix, get_all_neighbours, pix2ang
 from numpy import append, argmin, unique
 
 module_logger = logging.getLogger(__name__)
@@ -192,17 +193,15 @@ def searcharound_HEALPix(
     if projection is None:
         projection = {"_id": 0}
     nside = 2**hp_order
-    target_pix = ang2pix(nside, ra, dec, nest=hp_nest, lonlat=True)
-    neighbs = get_all_neighbours(nside, ra, dec, nest=hp_nest, lonlat=True)
+    hp_order_name = "nested" if hp_nest else "ring"
+    target_pix = lonlat_to_healpix(ra * u.deg, dec * u.deg, nside, order=hp_order_name)
+    neighbs = neighbours(target_pix, nside, order=hp_order_name)
     pix_group = append(target_pix, neighbs)
     pixgroup_scale = hp_resol * sqrt(len(pix_group))
 
     # increase the pixel group untill you cover the search radius.
     while pixgroup_scale / 2.0 < rs_arcsec:
-        pix_ras, pix_decs = pix2ang(nside, pix_group, lonlat=True, nest=hp_nest)
-        new_pixels = get_all_neighbours(
-            nside, pix_ras, pix_decs, nest=hp_nest, lonlat=True
-        )
+        new_pixels = neighbours(pix_group, nside, order=hp_order_name)
         pix_group = unique(append(pix_group, new_pixels.flatten()))
         pixgroup_scale = hp_resol * sqrt(len(pix_group))
 
@@ -316,8 +315,11 @@ def searcharound_9HEALPix(
     if projection is None:
         projection = {"_id": 0}
     nside = 2**hp_order
-    target_pix = int(ang2pix(nside, ra, dec, nest=hp_nest, lonlat=True))
-    neighbs = get_all_neighbours(nside, ra, dec, nest=hp_nest, lonlat=True)
+    hp_order_name = "nested" if hp_nest else "ring"
+    target_pix = int(
+        lonlat_to_healpix(ra * u.deg, dec * u.deg, nside, order=hp_order_name)
+    )
+    neighbs = neighbours(target_pix, nside, order=hp_order_name)
 
     # remove non-existing neigbours (in case of E/W/N/S) and add center pixel
     pix_group = [int(pix_id) for pix_id in neighbs if pix_id != -1] + [target_pix]
