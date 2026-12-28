@@ -28,7 +28,7 @@ Supported queries includes:
 The first item on the above list (cone search around target) provides the basic block for the other two types of positional-based queries. The code supports tree types of basic
 cone-search queries, depending on the indexing strategy of the database.
 
-- using **HEALPix**: if the catalog sources have been assigned an HEALPix index (using `healpy <https://healpy.readthedocs.io/en/latest/#>`_).
+- using **HEALPix**: if the catalog sources have been assigned an HEALPix index (using `astropy-healpix <https://astropy-healpix.readthedocs.io/en/latest/>`_).
 - using **GeoJSON** (or 'legacy coordinates'): if the catalog documents have the 
       position arranged in one of these two formats (`example 
       <https://docs.mongodb.com/manual/geospatial-queries/>`_), the query is based on
@@ -70,6 +70,6 @@ After cloning this Git repository:
 # Useful links:
 [mongodb installation](https://docs.mongodb.com/manual/administration/install-community/)
 
-[healpy](https://healpy.readthedocs.io/en/latest)
+[astropy-healpix](https://astropy-healpix.readthedocs.io/en/latest)
 
 [astropy](https://www.astropy.org)

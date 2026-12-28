@@ -2,10 +2,11 @@ import json
 import subprocess
 from pathlib import Path
 
+import astropy.units as u
 import pandas as pd
 import pymongo
 import pytest
-from healpy import ang2pix
+from astropy_healpix import lonlat_to_healpix
 
 from extcats.CatalogPusher import CatalogPusher
 
@@ -109,7 +110,12 @@ def milliquas(data_dir, mongo_client):
 
         # add healpix index
         srcdict["hpxid_16"] = int(
-            ang2pix(2**16, srcdict["ra"], srcdict["dec"], lonlat=True, nest=True)
+            lonlat_to_healpix(
+                srcdict["ra"] * u.deg,
+                srcdict["dec"] * u.deg,
+                2**16,
+                order="nested",
+            )
         )
 
         return srcdict
