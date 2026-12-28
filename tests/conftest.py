@@ -25,7 +25,8 @@ def mongo_db(pytestconfig):
     try:
         container_id = (
             subprocess.check_output(
-                ["docker", "run", "-d", "--rm", "-P", "mongo:4.0"],
+                # renovate: datasource=docker depName=mongo
+                ["docker", "run", "-d", "--rm", "-P", "mongo:7.0"],
             )
             .strip()
             .decode()
@@ -47,7 +48,11 @@ def mongo_db(pytestconfig):
 
 @pytest.fixture(scope="session")
 def mongo_client(mongo_db):
-    return pymongo.MongoClient(mongo_db)
+    client = pymongo.MongoClient(mongo_db)
+    try:
+        yield client
+    finally:
+        client.close()
 
 
 @pytest.fixture(scope="session")
