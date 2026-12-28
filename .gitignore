@@ -11,3 +11,8 @@ extcats_test.py
 # notebooks rubbish
 /extcats/.ipynb_checkpoints/
 /notebooks/.ipynb_checkpoints/
+
+# test artifacts
+.coverage
+__pycache__/
+*.pyc

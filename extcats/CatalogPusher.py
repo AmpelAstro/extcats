@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 # File              : ampel/nuclear/t2/T2SimpleMetrics.py
 # License           : BSD-3-Clause
 # Author            : Matteo Giomi
@@ -7,13 +6,14 @@
 # Last Modified Date: 19.01.2023
 # Last Modified By  : simeon.reusch@desy.de
 
-import os
 import glob
-import time
 import json
-import pymongo
-import astropy
+import os
+import time
 from inspect import getsourcelines
+
+import astropy
+import pymongo
 
 
 def df_to_dictlist_force_types(df):
@@ -98,8 +98,7 @@ class CatalogPusher:
             pass
         else:
             raise OSError(
-                "data_source param must be string or lits, got %s instead"
-                % type(data_source)
+                f"data_source param must be string or lits, got {type(data_source)} instead"
             )
 
         # check files / search for directories
@@ -114,16 +113,15 @@ class CatalogPusher:
                 files = glob.glob(path + file_filter, recursive=recursive)
                 self.raw_files.extend(files)
             else:
-                raise OSError("invalid path to raw files: %s" % path)
+                raise OSError(f"invalid path to raw files: {path}")
         if len(self.raw_files) == 0:
             self.logger.warning(
-                "no data found for catalog %s in source: %s"
-                % (catalog_name, data_source)
+                f"no data found for catalog {catalog_name} in source: {data_source}"
             )
         else:
             self.logger.info(
-                "found %d files for catalog %s in data source: %s"
-                % (len(self.raw_files), self.cat_name, data_source)
+                f"found {len(self.raw_files)} files for catalog {self.cat_name} "
+                f"in data source: {data_source}"
             )
 
         # check them from existence and consistency
@@ -140,13 +138,14 @@ class CatalogPusher:
 
         for rawfile in self.raw_files:
             if not os.path.isfile(rawfile):
-                raise OSError("invalid file path: %s" % rawfile)
+                raise OSError(f"invalid file path: {rawfile}")
 
-        types_set = set([os.path.splitext(rawf)[-1] for rawf in self.raw_files])
+        types_set = {os.path.splitext(rawf)[-1] for rawf in self.raw_files}
         if len(types_set) > 1:
             raise TypeError(
-                "inconsistent file types %s in raw_files: \n%s.\nUse file_type parameter in constructor."
-                % (", ".join(types_set), "\n".join(self.raw_files))
+                "inconsistent file types {} in raw_files: \n{}.\nUse file_type parameter in constructor.".format(
+                    ", ".join(types_set), "\n".join(self.raw_files)
+                )
             )
         self.logger.info("all files exists and have consistent type.")
 
@@ -201,18 +200,15 @@ class CatalogPusher:
         """
 
         # check if given keyword arguments are accepted by the function
-        for rdr_arg in reader_args.keys():
+        for rdr_arg in reader_args:
             if rdr_arg not in reader_func.__code__.co_varnames:
                 self.logger.warning(
-                    "argument %s not found among those accepted by %s"
-                    % (rdr_arg, reader_func.__name__)
+                    f"argument {rdr_arg} not found among those accepted by {reader_func.__name__}"
                 )
         self.file_reader = reader_func
         self.file_reader_inchunks = read_chunks
         self.file_reader_args = reader_args
-        self.logger.info(
-            "file reader %s assigned to pusher." % (self.file_reader.__name__)
-        )
+        self.logger.info(f"file reader {self.file_reader.__name__} assigned to pusher.")
 
     def assign_dict_modifier(self, modifier_func):
         """
@@ -229,8 +225,7 @@ class CatalogPusher:
         """
         self.dict_modifier = modifier_func
         self.logger.info(
-            "source document modifer %s assigned to pusher."
-            % (self.dict_modifier.__name__)
+            f"source document modifer {self.dict_modifier.__name__} assigned to pusher."
         )
 
     def insert_file_todb(
@@ -276,8 +271,9 @@ class CatalogPusher:
             )
         if not dry:
             self.logger.info(
-                "inserting %s in collection %s."
-                % (raw_file, ".".join([db_coll.database.name, db_coll.name]))
+                "inserting {} in collection {}.".format(
+                    raw_file, f"{db_coll.database.name}.{db_coll.name}"
+                )
             )
 
         # read raw file, convert into documents, and insert to DB.
@@ -324,11 +320,11 @@ class CatalogPusher:
         end = time.time()
         if not dry:
             self.logger.info(
-                "inserted %d documents in %.2e seconds" % (tot_docs, end - start)
+                f"inserted {tot_docs} documents in {end - start:.2e} seconds"
             )
         else:
             self.logger.info(
-                "DRY RUN: parsed %d documents in %.2e seconds" % (tot_docs, end - start)
+                f"DRY RUN: parsed {tot_docs} documents in {end - start:.2e} seconds"
             )
         return raw_file
 
@@ -409,13 +405,12 @@ class CatalogPusher:
             db = dbclient[dbname]
             self.dbname = dbname
             self.db = db
-            self.logger.info("connecting to database %s. Here some stats:" % (db.name))
+            self.logger.info(f"connecting to database {db.name}. Here some stats:")
             self.logger.info(json.dumps(db.command("dbstats"), indent=2))
 
             if coll_name in db.list_collection_names() and overwrite_coll:
                 self.logger.warning(
-                    "overwrite_coll asserted: collection %s will be dropped."
-                    % coll_name
+                    f"overwrite_coll asserted: collection {coll_name} will be dropped."
                 )
                 db.drop_collection(coll_name)
             coll = db[coll_name]
@@ -423,8 +418,7 @@ class CatalogPusher:
             self.coll_name = coll_name
             if coll_name in db.list_collection_names() and (not append_to_coll):
                 self.logger.warning(
-                    "collection %s already exists and append_to_coll is False. Nothing to do."
-                    % coll_name
+                    f"collection {coll_name} already exists and append_to_coll is False. Nothing to do."
                 )
                 return
 
@@ -440,8 +434,9 @@ class CatalogPusher:
                     else:
                         coll.create_index(index, **index_args[i_ind])
             self.logger.info(
-                "collection has the following indexes: %s"
-                % ", ".join(coll.index_information().keys())
+                "collection has the following indexes: {}".format(
+                    ", ".join(coll.index_information().keys())
+                )
             )
         else:
             coll = None
@@ -458,8 +453,7 @@ class CatalogPusher:
             )
         end = time.time()
         self.logger.info(
-            "done inserting catalog %s in collection %s.%s. Took %.2e seconds"
-            % (self.cat_name, dbname, coll_name, end - start)
+            f"done inserting catalog {self.cat_name} in collection {dbname}.{coll_name}. Took {end - start:.2e} seconds"
         )
 
     def info(self):
@@ -471,8 +465,7 @@ class CatalogPusher:
         """
 
         self.logger.info(
-            "here are some statis on database %s and collection %s"
-            % (self.dbname, self.coll_name)
+            f"here are some statis on database {self.dbname} and collection {self.coll_name}"
         )
         self.infodict = {
             "cat_name": self.cat_name,
@@ -530,11 +523,11 @@ class CatalogPusher:
             from extcats.catquery_utils import random_point_sphere
 
             points = random_point_sphere(int(npoints))
-            self.logger.info("running test queries using %d random points" % (npoints))
+            self.logger.info(f"running test queries using {npoints} random points")
         else:
             npoints = len(points)
             self.logger.info(
-                "running test queries using %d user defined points" % (npoints)
+                f"running test queries using {npoints} user defined points"
             )
 
         # measure query time
@@ -547,10 +540,10 @@ class CatalogPusher:
         end = time.time()
         total = end - start
         av_query_time = total / float(npoints)
-        self.logger.info("Total document found for query: %d" % tot_found)
+        self.logger.info(f"Total document found for query: {tot_found}")
         self.logger.info(
-            "Took %.2e sec for %d random queries. Average query time: %.3e sec"
-            % (total, int(npoints), av_query_time)
+            f"Took {total:.2e} sec for {int(npoints)} random queries. "
+            f"Average query time: {av_query_time:.3e} sec"
         )
 
     def healpix_meta(self, healpix_id_key, order, is_indexed, nest=True):
@@ -585,7 +578,7 @@ class CatalogPusher:
                 weather or not healpix grid has nested geometry. Default is True.
         """
 
-        self.logger.info("adding metadata for HEALPix key named: %s" % healpix_id_key)
+        self.logger.info(f"adding metadata for HEALPix key named: {healpix_id_key}")
         self.db["meta"].update_one(
             {"_id": healpix_id_key},
             {
@@ -627,7 +620,7 @@ class CatalogPusher:
         """
 
         self.logger.info(
-            "adding metadata for 2dsphere coordinates named: %s" % sphere2d_key
+            f"adding metadata for 2dsphere coordinates named: {sphere2d_key}"
         )
         self.db["meta"].update_one(
             {"_id": sphere2d_key},

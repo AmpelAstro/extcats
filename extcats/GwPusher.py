@@ -1,17 +1,17 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 #
 # class to insert probability contours from GW maps into mongod
 #
 # Author: M. Giomi (matteo.giomi@desy.de)
 
 
+import copy
 import json
 import subprocess
+
 import geojson
-import copy
 from astropy.io import fits
-from pymongo import MongoClient, GEOSPHERE
+from pymongo import GEOSPHERE, MongoClient
 
 
 def map_to_feature_collection(gw_localization_map, confidence_levels=0.1):
@@ -42,7 +42,7 @@ def map_to_feature_collection(gw_localization_map, confidence_levels=0.1):
 
     # execute command and obtain output
     cmd = subprocess.Popen(
-        "ligo-skymap-contour %s --contour %s" % (gw_localization_map, cls),
+        f"ligo-skymap-contour {gw_localization_map} --contour {cls}",
         shell=True,
         stdout=subprocess.PIPE,
     )
@@ -52,8 +52,7 @@ def map_to_feature_collection(gw_localization_map, confidence_levels=0.1):
     fc = geojson.FeatureCollection(geojson.loads(json_str)["features"])
     if not fc.is_valid:
         raise ValueError(
-            "input string %s is not valid geoJSON. Errors: %s"
-            % (json_str, repr(fc.errors()))
+            f"input string {json_str} is not valid geoJSON. Errors: {fc.errors()!r}"
         )
     return fc
 
@@ -99,8 +98,7 @@ def to_poly(coords):
     pp = geojson.Polygon(coords)
     if not pp.is_valid:
         raise ValueError(
-            "cannot convert coordinates %s to valid geojson.Polygon. Errors: %s"
-            % (repr(coords), pp.errors())
+            f"cannot convert coordinates {coords!r} to valid geojson.Polygon. Errors: {pp.errors()}"
         )
     return pp
 
@@ -133,8 +131,7 @@ def feature_to_polygons(feature):
     mls = geojson.MultiLineString(folded["geometry"], validate=True)
     if not mls.is_valid:
         raise ValueError(
-            "cannot convert feature geometry %s to valid geojson.MultiLineString"
-            % (repr(feature.coordinates))
+            f"cannot convert feature geometry {feature.coordinates!r} to valid geojson.MultiLineString"
         )
 
     # convert each coordinate list of the multilinestring to polygons and return
@@ -184,11 +181,13 @@ class GwPusher:
 
         # be nice and informative
         self.logger.info(
-            "connected to collection %s of database %s" % (self.dbname, self.coll_name)
+            f"connected to collection {self.dbname} of database {self.coll_name}"
         )
         self.logger.debug(f"using mongo client at {self.dbclient.address}")
         self.logger.debug(
-            "database stats: %s" % json.dumps(self.db.command("dbstats"), indent=2)
+            "database stats: {}".format(
+                json.dumps(self.db.command("dbstats"), indent=2)
+            )
         )
 
     def insert_gw_contours(
@@ -234,18 +233,17 @@ class GwPusher:
         """
 
         self.logger.info(
-            "inserting contours at %s CL for %s in collection %s."
-            % (
+            "inserting contours at {} CL for {} in collection {}.".format(
                 gw_localization_map,
                 repr(confidence_levels),
-                ".".join([self.db.name, self.coll.name]),
+                f"{self.db.name}.{self.coll.name}",
             )
         )
 
         # get the ID of the map from the header
         if gw_id is None:
             gw_id = str(fits.getheader(gw_localization_map, 1)["OBJECT"])
-        self.logger.info("using GW event ID: %s" % repr(gw_id))
+        self.logger.info(f"using GW event ID: {gw_id!r}")
 
         # compute the contours at the desired confidence levels
         fc = map_to_feature_collection(gw_localization_map, confidence_levels)
@@ -272,14 +270,13 @@ class GwPusher:
                 }
                 docs.append(buff)
         self.logger.debug(
-            "extracted %d documents from GW map %s" % (len(docs), gw_localization_map)
+            f"extracted {len(docs)} documents from GW map {gw_localization_map}"
         )
 
         # now the insertion part: drop if you care
         if self.coll_name in self.db.collection_names() and overwrite_coll:
             self.logger.warning(
-                "overwrite_coll asserted: collection %s will be dropped."
-                % self.coll_name
+                f"overwrite_coll asserted: collection {self.coll_name} will be dropped."
             )
             self.db.drop_collection(self.coll_name)
 
@@ -290,8 +287,8 @@ class GwPusher:
         # insert the docs
         res = self.coll.insert_many(docs, **kwargs)
         self.logger.info(
-            "inserted %d documents (out of %d) into the database."
-            % (len(res.inserted_ids), len(docs))
+            f"inserted {len(res.inserted_ids)} documents (out of {len(docs)}) "
+            f"into the database."
         )
 
         # add metadata fpr polygon key
@@ -311,7 +308,7 @@ class GwPusher:
         """
 
         self.logger.info(
-            "adding metadata for geoJSON Polygon field named: %s" % self.geom_key
+            f"adding metadata for geoJSON Polygon field named: {self.geom_key}"
         )
         self.db["meta"].update(
             {"_id": self.geom_key},

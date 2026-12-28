@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 #
 # class query external astronomical catalogs. Each instance of this class
 # will be connected to (and search in) a specific catalog and collection.
@@ -19,12 +18,13 @@
 import pymongo
 from astropy.table import Table
 from healpy import nside2resol
+
 from extcats.catquery_utils import (
-    searcharound_HEALPix,
-    searcharound_9HEALPix,
-    searcharound_2Dsphere,
-    searcharound_RAW,
     get_closest,
+    searcharound_2Dsphere,
+    searcharound_9HEALPix,
+    searcharound_HEALPix,
+    searcharound_RAW,
 )
 
 
@@ -83,28 +83,21 @@ class CatalogQuery:
 
         # find database and collection
         if cat_name not in self.dbclient.list_database_names():
-            raise KeyError("cannot find database %s in client." % (cat_name))
+            raise KeyError(f"cannot find database {cat_name} in client.")
         self.cat_db = self.dbclient[cat_name]
         if coll_name not in self.cat_db.list_collection_names():
             raise KeyError(
-                "cannot find collection %s in database %s"
-                % (coll_name, self.cat_db.name)
+                f"cannot find collection {coll_name} in database {self.cat_db.name}"
             )
         self.src_coll = self.cat_db[coll_name]
         self.logger.info(
-            "connected to collection %s of database %s. %s documents in source collection %s."
-            % (
-                coll_name,
-                self.cat_db.name,
-                self.src_coll.estimated_document_count(),
-                coll_name,
-            )
+            f"connected to collection {coll_name} of database {self.cat_db.name}. {self.src_coll.estimated_document_count()} documents in source collection {coll_name}."
         )
 
         # read metadata for the catalog
         if "meta" not in self.cat_db.list_collection_names():
             raise KeyError(
-                "cannot find metadata collection in database %s" % self.cat_db.name
+                f"cannot find metadata collection in database {self.cat_db.name}"
             )
 
         # check for healpix and sphere2d support
@@ -123,22 +116,23 @@ class CatalogQuery:
         if self.has_2dsphere:
             test_doc["_ra"], test_doc["_dec"] = test_doc[self.s2d_key]["coordinates"]
         for k in important_keys:
-            if (k is not None) and (k not in test_doc.keys()):
+            if (k is not None) and (k not in test_doc):
                 raise KeyError(
-                    "key %s not found among document fields: %s"
-                    % (k, ", ".join(test_doc.keys()))
+                    "key {} not found among document fields: {}".format(
+                        k, ", ".join(test_doc.keys())
+                    )
                 )
 
         # check which index does the collection actually have
         indexes = [v["key"][0][0] for v in self.src_coll.index_information().values()]
         self.logger.debug(
-            "source collection has the following indexes: %s" % ", ".join(indexes)
+            "source collection has the following indexes: {}".format(", ".join(indexes))
         )
         if self.has_2dsphere and (self.s2d_key not in indexes):
-            self.logger.warning("2dsphere key %s is not indexed." % (self.s2d_key))
+            self.logger.warning(f"2dsphere key {self.s2d_key} is not indexed.")
             self.sphere2d_index = False
         if self.has_hp and (self.hp_key not in indexes):
-            self.logger.warning("2dsphere key %s is not indexed." % (self.hp_key))
+            self.logger.warning(f"2dsphere key {self.hp_key} is not indexed.")
             self.hp_index = False
 
         # now set default query method
@@ -169,17 +163,16 @@ class CatalogQuery:
         hp_docs = [doc for doc in self.cat_db["meta"].find({"type": "healpix"})]
         if len(hp_docs) == 0:
             self.logger.debug(
-                "no HEALPix description found in metadata for catalog %s"
-                % self.cat_db.name
+                f"no HEALPix description found in metadata for catalog {self.cat_db.name}"
             )
         if len(hp_docs) == 1 and hp_docs[0]["is_indexed"]:
             hp_doc = hp_docs[0]
         else:
             self.logger.debug(
-                "found %d HEALPix partitions for this catalog." % len(hp_docs)
+                f"found {len(hp_docs)} HEALPix partitions for this catalog."
             )
             for i, _ in enumerate(hp_docs):
-                self.logger.info("#%d %s" % (i, repr(_)))
+                self.logger.info(f"#{i} {_!r}")
             self.logger.debug("Using the higher-order one of those that are indexed.")
             max_order = 0.0
             for hpd in hp_docs:
@@ -197,14 +190,9 @@ class CatalogQuery:
             )
             self.hp_resol = nside2resol(2**self.hp_order, arcmin=True) * 60.0
             self.logger.info(
-                "set HEALPIX partition of order %d with key '%s'. Nested: %s, Indexed: %s, Resolution [\"]: %.3f"
-                % (
-                    self.hp_order,
-                    self.hp_key,
-                    str(self.hp_nest),
-                    str(self.hp_index),
-                    self.hp_resol,
-                )
+                f"set HEALPIX partition of order {self.hp_order} with key "
+                f"'{self.hp_key}'. Nested: {self.hp_nest!s}, "
+                f'Indexed: {self.hp_index!s}, Resolution ["]: {self.hp_resol:.3f}'
             )
         else:
             self.has_hp = False
@@ -224,15 +212,16 @@ class CatalogQuery:
             self.has_2dsphere = False
             self.sphere2d_index = False
             self.s2d_key = None
-            self.logger.debug("no 2d sphere key found in catalog %s" % self.cat_db.name)
+            self.logger.debug(f"no 2d sphere key found in catalog {self.cat_db.name}")
         elif len(sphere2d_doc) == 1 and sphere2d_doc[0]["is_indexed"]:
             # mongo collections can have at most one 2dsphere key indexed
             self.has_2dsphere = True
             self.sphere2d_index = True
             self.s2d_key = sphere2d_doc[0]["key"]
             self.logger.info(
-                "set 2dsphere key '%s' with format %s. Indexed: %s"
-                % (self.s2d_key, sphere2d_doc[0]["pos_format"], self.sphere2d_index)
+                "set 2dsphere key '{}' with format {}. Indexed: {}".format(
+                    self.s2d_key, sphere2d_doc[0]["pos_format"], self.sphere2d_index
+                )
             )
         else:
             self.logger.warning(
@@ -270,7 +259,7 @@ class CatalogQuery:
                 "database doesn't have any HEALPix / 2dsphere key. It will take ages to query."
             )
             self.default_method = "raw"
-        self.logger.info("setting default search method to '%s'" % self.default_method)
+        self.logger.info(f"setting default search method to '{self.default_method}'")
 
     def findwithin_HEALPix(
         self, ra, dec, rs_arcsec, circular=True, find_one=False, **qfunc_args
@@ -528,8 +517,7 @@ class CatalogQuery:
             return self.findwithin_RAW(ra, dec, rs_arcsec, **qfunc_args)
         else:
             raise ValueError(
-                "invalid method parameter: %s. Valid ones are 'healpix'/'2dsphere'/'raw'"
-                % method
+                f"invalid method parameter: {method}. Valid ones are 'healpix'/'2dsphere'/'raw'"
             )
 
     def findclosest(self, ra, dec, rs_arcsec, method=None, **qfunc_args):
@@ -626,10 +614,7 @@ class CatalogQuery:
             find_one=True,
             **qfunc_args,
         )
-        if nearby is None:
-            return False
-        else:
-            return True
+        return nearby is not None
 
     def test_queries(
         self,
@@ -684,6 +669,7 @@ class CatalogQuery:
 
         # method specific imports
         import time
+
         import tqdm
 
         # generate the random sample of points if none is given
@@ -691,11 +677,11 @@ class CatalogQuery:
             from extcats.catquery_utils import random_point_sphere
 
             points = random_point_sphere(int(npoints), rnd_seed)
-            self.logger.info("running test queries using %d random points" % (npoints))
+            self.logger.info(f"running test queries using {npoints} random points")
         else:
             npoints = len(points)
             self.logger.info(
-                "running test queries using %d user defined points" % (npoints)
+                f"running test queries using {npoints} user defined points"
             )
 
         # set up the query function
@@ -707,12 +693,11 @@ class CatalogQuery:
             qfunc = self.binaryserach
         else:
             raise ValueError(
-                "illegal value for parameter 'query_type': %s. Allowed: 'within', 'closest', 'binary'."
-                % query_type
+                f"illegal value for parameter 'query_type': {query_type}. Allowed: 'within', 'closest', 'binary'."
             )
         self.logger.info(
-            "running %d test queries using function: %s and method: %s"
-            % (npoints, qfunc.__name__, method)
+            f"running {npoints} test queries using function: {qfunc.__name__} "
+            f"and method: {method}"
         )
 
         # measure query time
@@ -730,10 +715,10 @@ class CatalogQuery:
         end = time.time()
         total = end - start
         av_query_time = total / float(npoints)
-        self.logger.info("Total document found in queries: %d" % tot_found)
+        self.logger.info(f"Total document found in queries: {tot_found}")
         self.logger.info(
-            "Took %.2e sec for %d random queries. Average query time: %.3e sec\n"
-            % (total, int(npoints), av_query_time)
+            f"Took {total:.2e} sec for {int(npoints)} random queries. "
+            f"Average query time: {av_query_time:.3e} sec\n"
         )
 
     def userquery(self, qfilter, totable=True):
